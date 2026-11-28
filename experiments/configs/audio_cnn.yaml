@@ -1,0 +1,42 @@
+# TRUTHNET Phase 5B — Audio Deepfake Baseline Configuration
+# Starting defaults for CPU/GPU execution; not claimed to be empirically optimal.
+
+model:
+  name: "logmel_cnn"
+  num_classes: 2
+  dropout_rate: 0.3
+
+features:
+  target_sample_rate: 16000
+  n_fft: 1024
+  hop_length: 256
+  n_mels: 80
+  max_time_frames: 188
+
+dataset:
+  strict_speaker_disjoint: true
+  batch_size: 16
+  num_workers: 0
+
+training:
+  epochs: 20
+  optimizer: "AdamW"
+  learning_rate: 0.0005
+  weight_decay: 0.0001
+  scheduler: "ReduceLROnPlateau"
+  scheduler_factor: 0.5
+  scheduler_patience: 2
+  gradient_clipping: 1.0
+  seed: 42
+  device: "auto"
+
+early_stopping:
+  enabled: true
+  metric: "val_loss"
+  mode: "min"
+  patience: 5
+  min_delta: 0.0001
+  min_epochs: 3
+
+checkpointing:
+  checkpoint_dir: "ml/checkpoints/audio_classifier"
