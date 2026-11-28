@@ -1,0 +1,72 @@
+# TRUTHNET .gitignore — Strict Research & Privacy Isolation
+
+# Python Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.spec
+
+# Datasets & Raw Media (Strictly Outside Git)
+data/
+datasets/
+raw_data/
+processed_data/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.flac
+*.aac
+
+# Model Weights & Checkpoints (Trained Weights Outside Git)
+*.pt
+*.pth
+*.bin
+*.onnx
+*.safetensors
+*.ckpt
+*.h5
+*.weights
+models/checkpoints/
+
+# Experiments, MLflow & Logs
+experiments/results/
+experiments/logs/
+mlruns/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Generated Reports
+reports/generated/
+uploads/
+temp/
+
+# Environment Variables & Secrets
+.env
+.env.local
+.env.*.local
+
+# Frontend Node & Build
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS Specific
+.DS_Store
+Thumbs.db
+desktop.ini
