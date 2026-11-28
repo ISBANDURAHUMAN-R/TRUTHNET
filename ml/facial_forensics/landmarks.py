@@ -1,178 +1,146 @@
 """
-TRUTHNET Facial Landmark & Anatomical Region Extractor
-Provides face detection, eye-line affine alignment, and anatomical region
-bounding boxes (eyes, nose, mouth, jawline boundary) in normalized 224x224 space.
-Uses OpenCV Haar cascades with optional MediaPipe upgrade and graceful no-face fallback.
+TRUTHNET Phase 3 — Facial Landmark & Geometric Analyzer
+Extracts available facial landmarks (eyes via OpenCV cascade, geometric estimates
+where fine mesh is unavailable), preserves original & normalized coordinates,
+and computes geometric descriptors without treating asymmetry as manipulation.
 """
 
 import os
 from typing import Dict, Any, List, Tuple, Optional
 import numpy as np
 import cv2
-from PIL import Image, ImageOps
+
+
+ANATOMICAL_LANDMARK_KEYS = [
+    "left_eye",
+    "right_eye",
+    "left_eyebrow",
+    "right_eyebrow",
+    "nose_bridge",
+    "nose_tip",
+    "mouth",
+    "upper_lip",
+    "lower_lip",
+    "jawline",
+    "face_boundary"
+]
 
 
 class FacialLandmarkExtractor:
     """
-    Extracts face bounding boxes, eye alignment angles, and anatomical sub-regions
-    for downstream artifact analysis and Grad-CAM regional attribution.
+    Extracts facial landmarks and geometric measurements within a detected face bbox.
+    Marks landmarks unavailable when the active detector cannot localize them.
     """
 
-    def __init__(self, target_size: Tuple[int, int] = (224, 224)):
-        self.target_size = target_size
-        face_xml = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+    def __init__(self):
         eye_xml = os.path.join(cv2.data.haarcascades, "haarcascade_eye.xml")
+        self._eye_cascade = cv2.CascadeClassifier(eye_xml) if os.path.exists(eye_xml) else None
 
-        self.face_cascade = cv2.CascadeClassifier(face_xml) if os.path.exists(face_xml) else None
-        self.eye_cascade = cv2.CascadeClassifier(eye_xml) if os.path.exists(eye_xml) else None
-
-    def load_rgb(self, image_path: str) -> np.ndarray:
-        """Loads an image path into an RGB uint8 numpy array with EXIF orientation applied."""
-        with Image.open(image_path) as img:
-            img = ImageOps.exif_transpose(img)
-            return np.array(img.convert("RGB"))
-
-    def detect_faces_and_eyes(self, rgb_image: np.ndarray) -> Dict[str, Any]:
+    def extract(self, rgb_image: np.ndarray, face_bbox: Dict[str, int]) -> Dict[str, Any]:
         """
-        Detects faces and eye pairs in an RGB image.
-        Returns primary face box (largest face), all face boxes, and eye centers if found.
+        Extracts available landmarks for a single face bounding box in original image coordinates.
         """
-        gray = cv2.cvtColor(rgb_image, cv2.COLOR_RGB2GRAY)
-        faces: List[Tuple[int, int, int, int]] = []
+        img_h, img_w = rgb_image.shape[:2]
+        fx = max(0, int(face_bbox["x"]))
+        fy = max(0, int(face_bbox["y"]))
+        fw = min(img_w - fx, int(face_bbox["width"]))
+        fh = min(img_h - fy, int(face_bbox["height"]))
 
-        if self.face_cascade is not None:
-            detected = self.face_cascade.detectMultiScale(
-                gray, scaleFactor=1.1, minNeighbors=5, minSize=(32, 32)
-            )
-            if len(detected) > 0:
-                faces = [(int(x), int(y), int(w), int(h)) for (x, y, w, h) in detected]
-
-        if not faces:
+        if fw <= 0 or fh <= 0:
             return {
-                "faces_detected": 0,
-                "face_boxes": [],
-                "primary_face": None,
-                "eyes": [],
-                "alignment_angle_deg": 0.0
+                "status": "error",
+                "source": "none",
+                "landmarks": {},
+                "unavailable_landmarks": list(ANATOMICAL_LANDMARK_KEYS),
+                "geometry": {},
+                "completeness": 0.0
             }
 
-        # Select largest detected face as primary subject
-        primary = max(faces, key=lambda b: b[2] * b[3])
-        fx, fy, fw, fh = primary
+        gray = cv2.cvtColor(rgb_image, cv2.COLOR_RGB2GRAY)
+        landmarks: Dict[str, Any] = {}
+        unavailable: List[str] = []
 
-        eyes: List[Tuple[int, int]] = []
-        angle_deg = 0.0
+        # 1. Detect eyes in upper 60% of face bounding box
+        left_eye_center: Optional[Tuple[int, int]] = None
+        right_eye_center: Optional[Tuple[int, int]] = None
 
-        if self.eye_cascade is not None:
-            face_roi_gray = gray[fy:fy + int(fh * 0.6), fx:fx + fw]
-            detected_eyes = self.eye_cascade.detectMultiScale(
-                face_roi_gray, scaleFactor=1.1, minNeighbors=3, minSize=(12, 12)
+        if self._eye_cascade is not None and not self._eye_cascade.empty():
+            roi_h = max(1, int(fh * 0.60))
+            face_upper = gray[fy:fy + roi_h, fx:fx + fw]
+            detected_eyes = self._eye_cascade.detectMultiScale(
+                face_upper, scaleFactor=1.1, minNeighbors=3, minSize=(10, 10)
             )
             if len(detected_eyes) >= 2:
-                # Pick two largest eye detections sorted left-to-right
-                sorted_eyes = sorted(detected_eyes, key=lambda e: e[2] * e[3], reverse=True)[:2]
-                sorted_eyes = sorted(sorted_eyes, key=lambda e: e[0])
-                for (ex, ey, ew, eh) in sorted_eyes:
-                    eyes.append((int(fx + ex + ew // 2), int(fy + ey + eh // 2)))
+                top_two = sorted(detected_eyes, key=lambda e: int(e[2]) * int(e[3]), reverse=True)[:2]
+                top_two = sorted(top_two, key=lambda e: int(e[0]))
+                lx, ly, lw, lh = [int(v) for v in top_two[0]]
+                rx, ry, rw, rh = [int(v) for v in top_two[1]]
+                left_eye_center = (
+                    min(img_w - 1, max(0, fx + lx + lw // 2)),
+                    min(img_h - 1, max(0, fy + ly + lh // 2))
+                )
+                right_eye_center = (
+                    min(img_w - 1, max(0, fx + rx + rw // 2)),
+                    min(img_h - 1, max(0, fy + ry + rh // 2))
+                )
 
-                # Compute inter-ocular tilt angle
-                dx = eyes[1][0] - eyes[0][0]
-                dy = eyes[1][1] - eyes[0][1]
-                if abs(dx) > 1e-3:
-                    angle_deg = float(np.degrees(np.arctan2(dy, dx)))
-
-        return {
-            "faces_detected": len(faces),
-            "face_boxes": faces,
-            "primary_face": primary,
-            "eyes": eyes,
-            "alignment_angle_deg": round(angle_deg, 2)
-        }
-
-    def align_and_crop_face(
-        self,
-        rgb_image: np.ndarray,
-        detection: Dict[str, Any],
-        margin_ratio: float = 0.2
-    ) -> Tuple[np.ndarray, bool]:
-        """
-        Applies affine rotation alignment (if eyes detected and tilt > 1 deg)
-        and crops the primary face with margin, resizing to self.target_size.
-        Falls back to full-image resize when no face is detected.
-        Returns (aligned_rgb_224, face_found_bool).
-        """
-        h_img, w_img, _ = rgb_image.shape
-        primary = detection.get("primary_face")
-
-        if primary is None:
-            resized = cv2.resize(rgb_image, self.target_size, interpolation=cv2.INTER_AREA)
-            return resized, False
-
-        fx, fy, fw, fh = primary
-        angle = detection.get("alignment_angle_deg", 0.0)
-
-        working_img = rgb_image
-        if abs(angle) > 1.0 and abs(angle) < 45.0:
-            center = (fx + fw / 2.0, fy + fh / 2.0)
-            rot_mat = cv2.getRotationMatrix2D(center, angle, 1.0)
-            working_img = cv2.warpAffine(
-                rgb_image, rot_mat, (w_img, h_img),
-                flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101
-            )
-
-        mx = int(fw * margin_ratio)
-        my = int(fh * margin_ratio)
-        x1 = max(0, fx - mx)
-        y1 = max(0, fy - my)
-        x2 = min(w_img, fx + fw + mx)
-        y2 = min(h_img, fy + fh + my)
-
-        crop = working_img[y1:y2, x1:x2]
-        if crop.size == 0:
-            crop = rgb_image
-
-        aligned = cv2.resize(crop, self.target_size, interpolation=cv2.INTER_AREA)
-        return aligned, True
-
-    def get_anatomical_regions(self, face_found: bool = True) -> Dict[str, Tuple[int, int, int, int]]:
-        """
-        Returns proportional anatomical bounding boxes (x1, y1, x2, y2) in target_size (224x224)
-        coordinates for an aligned frontal face crop.
-        """
-        w, h = self.target_size
-        if not face_found:
-            # Generic spatial quadrants when no face is localized
-            return {
-                "center_subject": (int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8)),
-                "perimeter_background": (0, 0, w, h)
+        if left_eye_center is not None and right_eye_center is not None:
+            landmarks["left_eye"] = {
+                "x": left_eye_center[0],
+                "y": left_eye_center[1],
+                "norm_x": round(left_eye_center[0] / max(1, img_w), 4),
+                "norm_y": round(left_eye_center[1] / max(1, img_h), 4),
+                "source": "opencv_haar_eye"
             }
+            landmarks["right_eye"] = {
+                "x": right_eye_center[0],
+                "y": right_eye_center[1],
+                "norm_x": round(right_eye_center[0] / max(1, img_w), 4),
+                "norm_y": round(right_eye_center[1] / max(1, img_h), 4),
+                "source": "opencv_haar_eye"
+            }
+        else:
+            unavailable.extend(["left_eye", "right_eye"])
+
+        # Fine-grained mesh points are unavailable without a 68/468-point mesh model
+        for key in ANATOMICAL_LANDMARK_KEYS:
+            if key not in landmarks and key not in unavailable:
+                unavailable.append(key)
+
+        # Geometric measurements
+        interocular_dist: Optional[float] = None
+        eye_line_angle_deg: Optional[float] = None
+        symmetry_ratio: Optional[float] = None
+
+        if left_eye_center is not None and right_eye_center is not None:
+            dx = float(right_eye_center[0] - left_eye_center[0])
+            dy = float(right_eye_center[1] - left_eye_center[1])
+            interocular_dist = round(float(np.sqrt(dx * dx + dy * dy)), 2)
+            if abs(dx) > 1e-3:
+                eye_line_angle_deg = round(float(np.degrees(np.arctan2(dy, dx))), 2)
+
+            face_mid_x = fx + fw / 2.0
+            left_dist = abs(face_mid_x - left_eye_center[0])
+            right_dist = abs(right_eye_center[0] - face_mid_x)
+            if max(left_dist, right_dist) > 1e-3:
+                symmetry_ratio = round(min(left_dist, right_dist) / max(left_dist, right_dist), 4)
+
+        aspect_ratio = round(fw / max(1.0, float(fh)), 4)
+        completeness = round(len(landmarks) / len(ANATOMICAL_LANDMARK_KEYS), 4)
 
         return {
-            "left_eye": (int(w * 0.20), int(h * 0.24), int(w * 0.46), int(h * 0.42)),
-            "right_eye": (int(w * 0.54), int(h * 0.24), int(w * 0.80), int(h * 0.42)),
-            "nose": (int(w * 0.38), int(h * 0.38), int(w * 0.62), int(h * 0.64)),
-            "mouth": (int(w * 0.30), int(h * 0.64), int(w * 0.70), int(h * 0.84)),
-            "jawline_boundary": (int(w * 0.12), int(h * 0.72), int(w * 0.88), int(h * 0.96)),
-            "forehead_cheeks": (int(w * 0.22), int(h * 0.12), int(w * 0.78), int(h * 0.62))
+            "status": "partial" if unavailable else "success",
+            "source": "opencv_haar_eye",
+            "landmarks": landmarks,
+            "unavailable_landmarks": unavailable,
+            "completeness": completeness,
+            "geometry": {
+                "left_eye_center": left_eye_center,
+                "right_eye_center": right_eye_center,
+                "interocular_distance_px": interocular_dist,
+                "eye_line_angle_deg": eye_line_angle_deg,
+                "face_aspect_ratio": aspect_ratio,
+                "eye_horizontal_symmetry_ratio": symmetry_ratio,
+                "note": "Geometric measurements are descriptive only; natural asymmetry is not evidence of manipulation."
+            }
         }
-
-    def draw_landmarks_overlay(
-        self,
-        aligned_rgb: np.ndarray,
-        regions: Dict[str, Tuple[int, int, int, int]],
-        output_path: Optional[str] = None
-    ) -> np.ndarray:
-        """Draws anatomical region overlays onto the aligned 224x224 face image."""
-        canvas = aligned_rgb.copy()
-        for name, (x1, y1, x2, y2) in regions.items():
-            cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 212, 255), 1)
-            cv2.putText(
-                canvas, name, (x1 + 2, max(10, y1 + 10)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.32, (0, 212, 255), 1, cv2.LINE_AA
-            )
-
-        if output_path:
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            cv2.imwrite(output_path, cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR))
-
-        return canvas

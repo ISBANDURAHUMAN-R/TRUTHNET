@@ -1,11 +1,11 @@
 """
-TRUTHNET Grad-CAM Explainability Engine
+TRUTHNET Phase 3 — Grad-CAM Explainability Engine
 Computes Gradient-weighted Class Activation Mapping (Grad-CAM) externally on Phase 2
 EfficientNet-B0 models using PyTorch forward/backward hooks without altering model code.
 
 SCIENTIFIC SAFEGUARD:
-Grad-CAM visualizes where the neural network focused its attention. Model attention
-maps must be clearly distinguished from verified forensic proof.
+Grad-CAM identifies image regions that influenced the selected classifier logit.
+It does not establish physical manipulation or pixel-level forgery proof.
 """
 
 import os
@@ -20,15 +20,14 @@ import torch.nn.functional as F
 class GradCAM:
     """
     External Grad-CAM explainer for PyTorch CNN classifiers.
-    Hooks into a target convolutional layer, computes class-specific gradients,
-    and guarantees hook removal after execution to prevent memory leaks.
+    Verifies target layer, captures activations/gradients via hooks,
+    and guarantees hook cleanup in a finally block.
     """
 
-    def __init__(self, model: nn.Module, target_layer: Optional[nn.Module] = None):
+    def __init__(self, model: nn.Module, target_layer: Optional[nn.Module] = None, target_layer_name: str = "backbone.features[-1]"):
         self.model = model
-        self.model.eval()
+        self.target_layer_name = target_layer_name
 
-        # Default target layer for Phase 2 EfficientNetB0Classifier
         if target_layer is None:
             if hasattr(model, "backbone") and hasattr(model.backbone, "features"):
                 self.target_layer = model.backbone.features[-1]
@@ -46,16 +45,19 @@ class GradCAM:
     def _backward_hook(self, module, grad_input, grad_output):
         self._gradients = grad_output[0].detach()
 
-    def generate_heatmap(
+    def explain(
         self,
         input_tensor: torch.Tensor,
         target_class: Optional[int] = None,
-        output_size: Tuple[int, int] = (224, 224)
-    ) -> Tuple[np.ndarray, int, List[float]]:
+        output_size: Tuple[int, int] = (224, 224),
+        eps: float = 1e-8
+    ) -> Dict[str, Any]:
         """
-        Computes normalized Grad-CAM heatmap in [0.0, 1.0] of shape output_size (H, W).
-        Returns: (heatmap_np, target_class_used, logits_list).
+        Executes Grad-CAM and returns normalized heatmap + full metadata.
+        Preserves model training/eval mode and cleans up all hooks in finally.
         """
+        was_training = self.model.training
+        self.model.eval()
         self._activations = None
         self._gradients = None
 
@@ -63,7 +65,6 @@ class GradCAM:
         bwd_handle = self.target_layer.register_full_backward_hook(self._backward_hook)
 
         try:
-            # Ensure input tensor does not accumulate stale grads; enable grad for backward pass
             x = input_tensor.clone().detach().requires_grad_(True)
             self.model.zero_grad(set_to_none=True)
 
@@ -71,84 +72,62 @@ class GradCAM:
             if target_class is None:
                 target_class = int(torch.argmax(logits, dim=1).item())
 
+            if target_class not in (0, 1):
+                raise ValueError(f"Invalid target_class={target_class}. Expected 0 (REAL) or 1 (FAKE).")
+
             score = logits[0, target_class]
             score.backward()
 
             if self._activations is None or self._gradients is None:
                 raise RuntimeError("Grad-CAM hooks failed to capture activations or gradients.")
 
-            # Global average pooling over spatial dimensions of gradients -> channel weights
-            weights = torch.mean(self._gradients, dim=(2, 3), keepdim=True)  # (1, C, 1, 1)
-            cam = torch.sum(weights * self._activations, dim=1, keepdim=True)  # (1, 1, h, w)
+            # Global average pooling over spatial dimensions of gradients
+            weights = torch.mean(self._gradients, dim=(2, 3), keepdim=True)
+            cam = torch.sum(weights * self._activations, dim=1, keepdim=True)
             cam = F.relu(cam)
 
-            # Upsample to target resolution (224, 224)
             cam_resized = F.interpolate(
                 cam, size=output_size, mode="bilinear", align_corners=False
             ).squeeze().cpu().numpy()
 
-            # Normalize to [0.0, 1.0]
             cam_min = float(np.min(cam_resized))
             cam_max = float(np.max(cam_resized))
-            if cam_max - cam_min > 1e-8:
-                heatmap = (cam_resized - cam_min) / (cam_max - cam_min)
+            if cam_max - cam_min > eps:
+                heatmap = (cam_resized - cam_min) / (cam_max - cam_min + eps)
             else:
                 heatmap = np.zeros(output_size, dtype=np.float32)
 
-            return heatmap.astype(np.float32), target_class, [round(float(v), 4) for v in logits[0].detach().tolist()]
+            heatmap = np.clip(heatmap, 0.0, 1.0).astype(np.float32)
+            model_cfg = getattr(self.model, "get_config", lambda: {})()
+
+            return {
+                "status": "success",
+                "heatmap": heatmap,
+                "target_class_id": target_class,
+                "target_class": "FAKE" if target_class == 1 else "REAL",
+                "peak_activation": round(float(np.max(heatmap)), 4),
+                "mean_activation": round(float(np.mean(heatmap)), 4),
+                "heatmap_shape": list(heatmap.shape),
+                "target_layer": self.target_layer_name,
+                "model_id": model_cfg.get("model_name", "efficientnet_b0"),
+                "raw_logits": [round(float(v), 4) for v in logits[0].detach().tolist()]
+            }
 
         finally:
-            # Strictly clean up hooks and buffers to prevent memory leaks
             fwd_handle.remove()
             bwd_handle.remove()
             self.model.zero_grad(set_to_none=True)
             self._activations = None
             self._gradients = None
+            if was_training:
+                self.model.train()
 
-    @staticmethod
-    def attribute_regions(
-        heatmap: np.ndarray,
-        regions: Dict[str, Tuple[int, int, int, int]]
-    ) -> Dict[str, Dict[str, float]]:
-        """
-        Maps Grad-CAM activation intensities onto anatomical facial bounding boxes.
-        Returns mean and max activation per region, sorted by mean activation descending.
-        """
-        attribution: Dict[str, Dict[str, float]] = {}
-        for name, (x1, y1, x2, y2) in regions.items():
-            patch = heatmap[y1:y2, x1:x2]
-            if patch.size > 0:
-                attribution[name] = {
-                    "mean_activation": round(float(np.mean(patch)), 4),
-                    "peak_activation": round(float(np.max(patch)), 4)
-                }
-
-        # Sort highest attention regions first
-        sorted_attr = dict(
-            sorted(attribution.items(), key=lambda kv: kv[1]["mean_activation"], reverse=True)
-        )
-        return sorted_attr
-
-    @staticmethod
-    def save_heatmap_overlay(
-        rgb_image: np.ndarray,
-        heatmap: np.ndarray,
-        output_path: str,
-        alpha: float = 0.45
-    ) -> str:
-        """
-        Creates a Jet colormap overlay blended with the aligned RGB face image
-        and saves it to output_path.
-        """
-        h, w = rgb_image.shape[:2]
-        if heatmap.shape[:2] != (h, w):
-            heatmap = cv2.resize(heatmap, (w, h), interpolation=cv2.INTER_LINEAR)
-
-        heatmap_uint8 = np.uint8(np.clip(heatmap * 255.0, 0, 255))
-        colored_bgr = cv2.applyColorMap(heatmap_uint8, cv2.COLORMAP_JET)
-        colored_rgb = cv2.cvtColor(colored_bgr, cv2.COLOR_BGR2RGB)
-
-        blended = cv2.addWeighted(rgb_image, 1.0 - alpha, colored_rgb, alpha, 0)
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        cv2.imwrite(output_path, cv2.cvtColor(blended, cv2.COLOR_RGB2BGR))
-        return output_path
+    def generate_heatmap(
+        self,
+        input_tensor: torch.Tensor,
+        target_class: Optional[int] = None,
+        output_size: Tuple[int, int] = (224, 224)
+    ) -> Tuple[np.ndarray, int, List[float]]:
+        """Convenience wrapper returning (heatmap, target_class_id, raw_logits)."""
+        res = self.explain(input_tensor=input_tensor, target_class=target_class, output_size=output_size)
+        return res["heatmap"], res["target_class_id"], res["raw_logits"]

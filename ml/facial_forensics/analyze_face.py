@@ -1,42 +1,69 @@
 """
-TRUTHNET Phase 3 — Facial Forensics & Explainability CLI
-Executes landmark analysis, exploratory artifact checks, and Grad-CAM attribution
-on a target image using a Phase 2 checkpoint.
+TRUTHNET Phase 3 — Facial Forensic Analysis CLI
+Executes Phase 2 classification, facial geometry, exploratory artifact indicators,
+Grad-CAM explainability, visualization generation, and structured JSON reporting.
 
 Usage:
-  python -m ml.facial_forensics.analyze_face --checkpoint path/to/best.pt --image path/to/face.jpg --output-dir reports/xai
+  python -m ml.facial_forensics.analyze_face --checkpoint PATH --image PATH --output-dir DIR
 """
 
+import os
 import sys
 import argparse
-import json
 
-from ml.facial_forensics.pipeline import FacialForensicsPipeline
+from ml.facial_forensics.pipeline import FacialForensicAnalyzer
 
 
 def main():
-    parser = argparse.ArgumentParser(description="TRUTHNET Phase 3 Facial Forensics & Grad-CAM CLI")
+    parser = argparse.ArgumentParser(description="TRUTHNET Phase 3 — Facial Forensic Analysis CLI")
     parser.add_argument("--checkpoint", type=str, required=True, help="Path to Phase 2 checkpoint (.pt).")
-    parser.add_argument("--image", type=str, required=True, help="Path to target image.")
-    parser.add_argument("--output-dir", type=str, default=None, help="Directory to save Grad-CAM & landmark PNGs.")
-    parser.add_argument("--target-class", type=int, default=1, choices=[0, 1], help="Class to explain (0=REAL, 1=FAKE).")
-    parser.add_argument("--device", type=str, default="auto", help="Device ('auto', 'cpu', 'cuda').")
+    parser.add_argument("--image", type=str, required=True, help="Path to input image.")
+    parser.add_argument("--output-dir", type=str, default="reports/phase3_output", help="Directory for report & visualizations.")
+    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda", "auto"], help="Execution device.")
+    parser.add_argument("--target-class", type=str, default="predicted", choices=["predicted", "real", "fake"], help="Grad-CAM target class.")
+    parser.add_argument("--disable-gradcam", action="store_true", help="Disable Grad-CAM computation.")
+    parser.add_argument("--disable-artifacts", action="store_true", help="Disable boundary/FFT/texture artifact analysis.")
+    parser.add_argument("--disable-visualizations", action="store_true", help="Disable PNG visualization generation.")
+    parser.add_argument("--pretty-json", action="store_true", help="Format output JSON with indentation.")
     args = parser.parse_args()
 
+    if not os.path.exists(args.checkpoint):
+        print(f"Error: Checkpoint not found: {args.checkpoint}", file=sys.stderr)
+        sys.exit(1)
+    if not os.path.exists(args.image):
+        print(f"Error: Input image not found: {args.image}", file=sys.stderr)
+        sys.exit(1)
+
     try:
-        pipeline = FacialForensicsPipeline(checkpoint_path=args.checkpoint, device=args.device)
-        report = pipeline.analyze(
+        analyzer = FacialForensicAnalyzer(checkpoint_path=args.checkpoint, device=args.device)
+        report = analyzer.analyze(
             image_path=args.image,
             output_dir=args.output_dir,
-            target_class=args.target_class
+            target_class=args.target_class,
+            enable_gradcam=not args.disable_gradcam,
+            enable_artifacts=not args.disable_artifacts,
+            generate_visualizations=not args.disable_visualizations,
+            pretty_json=args.pretty_json
         )
-        print("\n" + "=" * 60)
-        print("TRUTHNET PHASE 3 — FACIAL FORENSICS & XAI REPORT")
-        print("=" * 60)
-        print(json.dumps(report, indent=2))
-        print("=" * 60 + "\n")
+
+        clf = report["classifier_output"]
+        art = report["artifact_metrics"]
+        print("\nTRUTHNET PHASE 3 — FACIAL FORENSIC ANALYSIS\n")
+        print(f"Image: {report['input']['filename']}")
+        print(f"SHA-256: {report['input']['image_sha256']}")
+        print(f"Faces detected: {report['faces_detected']}")
+        print(f"Classifier result: {clf['predicted_class']} (real={clf['probabilities'].get('real')}, fake={clf['probabilities'].get('fake')})")
+        print(f"Grad-CAM: {report['grad_cam_summary']['status']}")
+        print(f"Boundary analysis: {art.get('boundary_analysis', {}).get('status')}")
+        print(f"Frequency analysis: {art.get('frequency_analysis', {}).get('status')}")
+        print(f"Texture analysis: {art.get('texture_analysis', {}).get('status')}\n")
+        print(f"Report: {report.get('report_path')}")
+        if not args.disable_visualizations:
+            print(f"Visualizations: {os.path.join(args.output_dir, 'visualizations')}/")
+        print("\nAnalysis completed with documented limitations.\n")
+
     except Exception as e:
-        print(f"Facial forensics analysis failed: {e}", file=sys.stderr)
+        print(f"Fatal analysis error: {e}", file=sys.stderr)
         sys.exit(1)
 
 
