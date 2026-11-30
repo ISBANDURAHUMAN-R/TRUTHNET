@@ -1,31 +1,13 @@
-# TRUTHNET — Multimodal Deepfake Forensics & Media Authenticity Intelligence
+# ◈ TRUTHNET — Multimodal Deepfake Forensics & Media Authenticity Intelligence
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![PyTorch 2.15](https://img.shields.io/badge/PyTorch-2.15%20%7C%20Torchvision-ee4c2c.svg)](https://pytorch.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688.svg)](https://fastapi.tiangolo.com/)
-[![React 18](https://img.shields.io/badge/React-18%20%7C%20TypeScript-61dafb.svg)](https://react.dev/)
-[![License-MIT](https://img.shields.io/badge/License-MIT-white.svg)](LICENSE)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688.svg)](https://fastapi.tiangolo.com/)
 [![Tests Passing](https://img.shields.io/badge/Tests-108%20Passing-brightgreen.svg)](tests/)
+[![License-MIT](https://img.shields.io/badge/License-MIT-white.svg)](LICENSE)
 
----
-
-## 1. Project Overview & Mission
-
-**TRUTHNET** is an end-to-end, multimodal deepfake forensic intelligence platform engineered to identify, analyze, and attribute synthetic manipulations across images, videos, audio recordings, and audiovisual synchronization dynamics.
-
-Built as an empirical Data Science and Machine Learning research system, TRUTHNET provides verifiable, evidence-based forensic insights rather than opaque, uncalibrated confidence scores.
-
-### Key Capabilities
-- **Static Image Forensics**: Evaluates facial boundary blending artifacts, texture irregularities, and compression inconsistencies using deep transfer backbones (EfficientNet-B0 and Vision Transformers).
-- **Video Temporal Forensics**: Analyzes inter-frame consistency, motion continuity, and visual flickering across consecutive video frames to localize suspicious timestamps.
-- **Audio Signal Forensics**: Examines Log-Mel Spectrograms and acoustic spectral signatures to detect vocoder synthesis artifacts, phase incoherence, and cloned voices.
-- **Audio-Visual Lip-Sync Verification**: Cross-examines facial mouth aperture dynamics against speech acoustic energy to reveal out-of-sync voice dubbing and lip manipulation.
-- **Calibrated Multimodal Fusion**: Aggregates independent forensic pipelines with temperature scaling, uncertainty estimation, and missing-modality handling.
-- **Explainable AI (XAI)**: Generates Grad-CAM spatial heatmaps and anomaly timelines that clearly distinguish between model attention and verified physical evidence.
-
----
-
-## 2. System Architecture
+## ◆ About the Project
+**TRUTHNET** is an end-to-end, multimodal deepfake forensic intelligence platform engineered to identify, analyze, and attribute synthetic manipulations across images, videos, audio recordings, and audiovisual synchronization dynamics. Built as an empirical Machine Learning research system, TRUTHNET provides traceable, uncertainty-aware forensic reports with strict separation between neural predictions and signal-processing evidence.
 
 ```mermaid
 flowchart TD
@@ -52,64 +34,41 @@ flowchart TD
     I --> J["FINAL ASSESSMENT<br/>Authentic | Manipulated<br/>Inconclusive"]
 ```
 
----
+## ❖ Key Features
+- **Static Image & Facial Forensics (Phases 2–3):** EfficientNet-B0 deepfake classifier, boundary blending, FFT frequency & texture indicators, and Grad-CAM explainability.
+- **Video Temporal Forensics (Phase 4):** Frame sampling, IoU/distance face tracking, inter-frame consistency, and temporal anomaly localization.
+- **Audio Signal Forensics (Phases 5A–5B):** Log-Mel CNN architecture, spectral/acoustic artifact analysis, EER evaluation, and speaker-disjoint dataset validation.
+- **Audio-Video Synchronization (Phase 6):** Timeline alignment, speech activity estimation, mouth motion correlation, and cross-modal offset detection.
+- **Multimodal Intelligence Engine (Phases 7A–7F):** Cross-modal attention, `MultimodalTransformer`, `ReliabilityAwareMultimodalFusion`, uncertainty estimation, validation-only temperature scaling, gradient/ablation attribution, and SHA-256 verified JSON reports.
+- **FastAPI Backend & Red-and-Black Web UI:** Interactive forensic console with media upload, one-click live synthetic demo, modality availability matrix, visualizations, and run history.
 
-## 3. Technology Stack
+## ⬢ Technologies Used
+- Python 3.11+
+- PyTorch 2.15 & Torchvision
+- OpenCV, Pillow, NumPy, SciPy & Scikit-learn
+- FastAPI, Pydantic & Uvicorn
+- HTML5 / CSS3 / Vanilla ES Modules (Red & Black Forensic UI)
+- pytest
 
-- **Core Language**: Python 3.11+
-- **Machine Learning**: PyTorch 2.15, Torchvision 0.29, Scikit-learn 1.9, SciPy 1.17, NumPy 1.26
-- **Computer Vision & Audio**: OpenCV Headless 4.11, Pillow 13.0, Web Audio / Signal Processing
-- **Backend API**: FastAPI 0.165, Pydantic 2.14, SQLAlchemy 2.1, Uvicorn 0.55
-- **Frontend Intelligence**: React 18, TypeScript, Vite, Tailwind CSS, Recharts, Framer Motion
-- **Quality Assurance**: pytest 9.2, pytest-asyncio, HTTPX
+## § Requirements
+- Python 3.11 or higher
+- Virtual environment via `uv` or `venv` (CPU-compatible; optional CUDA support)
+- Optional media tools (`ffmpeg`, `ffprobe`, `mediapipe`, `dlib`) for extended extraction backends
 
----
-
-## 4. Hardware Optimization & Storage Profile
-
-TRUTHNET is engineered to operate on resource-constrained development systems as well as high-performance GPU clusters:
-
-- **Host Assessment**: Intel Core i5-6300U (2 cores, 4 threads, 8 GB RAM, 89.3 GB free disk space on Drive `D:\`).
-- **Dual Execution Modes**:
-  - **Lightweight / Edge Mode**: CPU-optimized inference, sub-sampling at 2 FPS, quantized EfficientNet-B0 backbone, memory ceiling under 1.5 GB RAM.
-  - **Research Grade Mode**: CUDA acceleration (when available), multi-crop spatial evaluation, deep temporal sequence modeling.
-- **Dataset Storage Policy**:
-  - Full academic sets (FaceForensics++ at ~500 GB, DFDC at ~470 GB) are accessed via remote evaluation protocols or structured representative subsets (~12 GB total storage footprint) to avoid exhausting local storage.
-
----
-
-## 5. Quickstart & Installation
-
+## ▲ Installation & Execution
 ```bash
-# 1. Clone or navigate to the TRUTHNET repository
+# 1. Activate Virtual Environment
 cd D:/WORKSPACE/AI-ML/TRUTHNET
-
-# 2. Virtual environment is initialized via uv (Python 3.11)
 .venv/Scripts/activate
 
-# 3. Verify installation and run test suite
-pytest -v
+# 2. Launch FastAPI Backend & Red-and-Black Web UI
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+# Open http://127.0.0.1:8000 in your browser
+
+# 3. Run Full Automated Test Suite (Phases 1-8)
+python -m pytest tests/ -v
 ```
 
----
-
-## 6. Implementation Roadmap
-
-- [x] **Phase 1: Project foundation, repository structure, dataset tooling and preprocessing**
-- [ ] **Phase 2: Image deepfake classifier with training and evaluation**
-- [ ] **Phase 3: Facial manipulation analysis and explainability**
-- [ ] **Phase 4: Video frame detection and temporal anomaly analysis**
-- [ ] **Phase 5: Audio forensic detection**
-- [ ] **Phase 6: Audio-video synchronization**
-- [ ] **Phase 7: Multimodal evidence fusion**
-- [ ] **Phase 8: FastAPI backend and PostgreSQL persistence**
-- [ ] **Phase 9: Frontend and forensic dashboard**
-- [ ] **Phase 10: PDF reports, testing, security and optimization**
-- [ ] **Phase 11: Cross-dataset research evaluation and final documentation**
-
----
-
-## 7. License & Attribution
-
-Developed by **Isbandu Rahuman R.**  
-Project licensed under the [MIT License](LICENSE).
+## ※ Developer
+Developer: ISBANDU RAHUMAN R  
+GitHub: https://github.com/ISBANDURAHUMAN-R
