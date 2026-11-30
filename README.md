@@ -29,7 +29,7 @@ Built as an empirical Data Science and Machine Learning research system, TRUTHNE
 
 ```mermaid
 flowchart TD
-    A(["INCOMING MEDIA<br/>Image • Video • Audio"]) --> B["Container &<br/>Signature Validator"]
+    A["INCOMING MEDIA<br/>Image | Video | Audio"] --> B["Container &<br/>Signature Validator"]
 
     subgraph Pipelines ["MULTIMODAL FORENSIC PIPELINES"]
         B --> C["Pipeline A<br/>Image Forensics"]
@@ -49,7 +49,7 @@ flowchart TD
         H --> I["Forensic Report<br/>JSON &<br/>SHA-256"]
     end
 
-    I --> J(["FINAL ASSESSMENT<br/>Authentic • Manipulated • Inconclusive"])
+    I --> J["FINAL ASSESSMENT<br/>Authentic | Manipulated<br/>Inconclusive"]
 ```
 
 ---
