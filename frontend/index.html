@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRUTHNET — Multimodal Deepfake Forensics Console</title>
+  <link rel="stylesheet" href="/src/styles/theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">TN</div>
+      <div>
+        <h1>TRUTHNET</h1>
+        <p class="subtitle">Multimodal Deepfake Forensics &amp; Media Authenticity Intelligence</p>
+      </div>
+    </div>
+    <div class="status-strip" id="system-status-strip">
+      <span class="pill pill-muted">Connecting to backend...</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Control Panel -->
+    <aside class="panel control-panel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Evidence Ingestion</h2>
+          <span class="tag">Phases 1–7</span>
+        </div>
+
+        <form id="analyze-form" class="upload-form">
+          <label class="dropzone" for="input-image">
+            <span class="dz-title">Image Evidence</span>
+            <span class="dz-sub" id="name-image">PNG / JPG / WEBP (Optional)</span>
+            <input id="input-image" name="image" type="file" accept="image/*" />
+          </label>
+
+          <label class="dropzone" for="input-video">
+            <span class="dz-title">Video Evidence</span>
+            <span class="dz-sub" id="name-video">MP4 / AVI / MOV (Optional)</span>
+            <input id="input-video" name="video" type="file" accept="video/*" />
+          </label>
+
+          <label class="dropzone" for="input-audio">
+            <span class="dz-title">Audio Evidence</span>
+            <span class="dz-sub" id="name-audio">WAV / FLAC / MP3 (Optional)</span>
+            <input id="input-audio" name="audio" type="file" accept="audio/*" />
+          </label>
+
+          <details class="ckpt-details">
+            <summary>Optional Model Checkpoints (.pt)</summary>
+            <div class="field-group">
+              <label for="ckpt-multimodal">Phase 7 Multimodal Checkpoint</label>
+              <input id="ckpt-multimodal" name="checkpoint_path" type="text" placeholder="Leave empty for honest untrained mode" />
+            </div>
+            <div class="field-group">
+              <label for="ckpt-image">Phase 2 Image Checkpoint</label>
+              <input id="ckpt-image" name="image_checkpoint_path" type="text" placeholder="Optional EfficientNet-B0 .pt" />
+            </div>
+            <div class="field-group">
+              <label for="ckpt-audio">Phase 5 Audio Checkpoint</label>
+              <input id="ckpt-audio" name="audio_checkpoint_path" type="text" placeholder="Optional LogMelAudioCNN .pt" />
+            </div>
+          </details>
+
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary" id="btn-analyze">Analyze Uploaded Media</button>
+            <button type="button" class="btn btn-outline" id="btn-demo">Run Live Synthetic Demo</button>
+          </div>
+        </form>
+        <div id="action-status" class="action-status hidden"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Recent Forensic Runs</h2>
+          <button type="button" class="btn-mini" id="btn-refresh-history">Refresh</button>
+        </div>
+        <div id="history-list" class="history-list">
+          <p class="muted">No runs recorded yet.</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Forensic Telemetry Dashboard -->
+    <section class="dashboard" id="dashboard">
+      <div class="empty-hero" id="empty-hero">
+        <div class="hero-emblem">TRUTHNET // FORENSIC ENGINE</div>
+        <h2>Upload Media or Run Live Synthetic Demo</h2>
+        <p>
+          Inspect modality availability, separated neural predictions &amp; signal-processing measurements,
+          uncertainty entropy, calibration status, and SHA-256 verified forensic reports.
+        </p>
+      </div>
+
+      <div id="report-view" class="report-view hidden">
+        <!-- 1. Decision & Availability Banner -->
+        <div class="grid-2">
+          <section class="card card-accent" id="decision-card"></section>
+          <section class="card" id="availability-card"></section>
+        </div>
+
+        <!-- 2. Fusion Probabilities, Uncertainty & Reliability -->
+        <div class="grid-3">
+          <section class="card" id="fusion-card"></section>
+          <section class="card" id="uncertainty-card"></section>
+          <section class="card" id="reliability-card"></section>
+        </div>
+
+        <!-- 3. Forensic Signal Measurements & Cross-Modal Sync -->
+        <div class="grid-2">
+          <section class="card" id="forensic-card"></section>
+          <section class="card" id="attribution-card"></section>
+        </div>
+
+        <!-- 4. Generated Visualizations -->
+        <section class="card" id="visuals-card"></section>
+
+        <!-- 5. Provenance, Warnings, Limitations & Raw JSON -->
+        <section class="card" id="integrity-card"></section>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/pages/app.js"></script>
+</body>
+</html>

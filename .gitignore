@@ -50,6 +50,7 @@ htmlcov/
 
 # Generated Reports
 reports/generated/
+reports/web_runs/
 uploads/
 temp/
 
