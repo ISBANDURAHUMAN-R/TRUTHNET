@@ -1,3 +1,5 @@
+<img width="1672" height="941" alt="image" src="https://github.com/user-attachments/assets/c0891d73-0e0f-481d-b630-c8a51bd96928" />
+
 # ◈ TRUTHNET — Multimodal Deepfake Forensics & Media Authenticity Intelligence
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
