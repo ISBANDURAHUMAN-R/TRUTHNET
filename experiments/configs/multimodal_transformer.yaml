@@ -1,0 +1,23 @@
+# TRUTHNET Phase 7B — Multimodal Transformer Configuration (CPU-compatible defaults)
+model:
+  architecture: multimodal_transformer
+  embed_dim: 128
+  num_heads: 4
+  num_layers: 2
+  ff_dim: 256
+  dropout_rate: 0.2
+  num_classes: 2
+  max_temporal_tokens: 64
+  temporal_encoding_mode: sinusoidal_timestamp
+  return_attention_diagnostics: false
+
+modalities:
+  image_dim: 9
+  video_dim: 8
+  audio_dim: 12
+  sync_dim: 7
+  temporal_frame_dim: 4
+
+runtime:
+  device: cpu
+  seed: 42
