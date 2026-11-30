@@ -5,7 +5,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688.svg)](https://fastapi.tiangolo.com/)
 [![React 18](https://img.shields.io/badge/React-18%20%7C%20TypeScript-61dafb.svg)](https://react.dev/)
 [![License-MIT](https://img.shields.io/badge/License-MIT-white.svg)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/Tests-5%20Passing-brightgreen.svg)](tests/)
+[![Tests Passing](https://img.shields.io/badge/Tests-108%20Passing-brightgreen.svg)](tests/)
 
 ---
 
@@ -29,27 +29,27 @@ Built as an empirical Data Science and Machine Learning research system, TRUTHNE
 
 ```mermaid
 flowchart TD
-    A(["&nbsp;&nbsp;&nbsp; INCOMING MEDIA &nbsp;&nbsp;&nbsp;<br/>&nbsp; Image • Video • Audio &nbsp;"]) --> B["&nbsp; Container &amp; &nbsp;<br/>&nbsp; Signature Validator &nbsp;"]
+    A(["INCOMING MEDIA<br/>Image • Video • Audio"]) --> B["Container &<br/>Signature Validator"]
 
-    subgraph Pipelines ["&nbsp; MULTIMODAL FORENSIC PIPELINES &nbsp;"]
-        B --> C["&nbsp; Pipeline A: &nbsp;<br/>&nbsp; Image Forensics &nbsp;"]
-        B --> D["&nbsp; Pipeline B: &nbsp;<br/>&nbsp; Video Forensics &nbsp;"]
-        B --> E["&nbsp; Pipeline C: &nbsp;<br/>&nbsp; Audio Forensics &nbsp;"]
-        D & E --> F["&nbsp; Pipeline D: &nbsp;<br/>&nbsp; Audio-Video Sync &nbsp;"]
+    subgraph Pipelines ["MULTIMODAL FORENSIC PIPELINES"]
+        B --> C["Pipeline A<br/>Image Forensics"]
+        B --> D["Pipeline B<br/>Video Forensics"]
+        B --> E["Pipeline C<br/>Audio Forensics"]
+        D & E --> F["Pipeline D<br/>Audio-Video Sync"]
 
-        C --> M1["&nbsp; Model 1 &amp; 2: &nbsp;<br/>&nbsp; EfficientNet + &nbsp;<br/>&nbsp; Face Artifacts &nbsp;"]
-        D --> M3["&nbsp; Model 3: &nbsp;<br/>&nbsp; Video Temporal &nbsp;<br/>&nbsp; LSTM / ViT &nbsp;"]
-        E --> M4["&nbsp; Model 4: &nbsp;<br/>&nbsp; 2D CNN Audio &nbsp;<br/>&nbsp; Spectrogram &nbsp;"]
-        F --> M5["&nbsp; Model 5: &nbsp;<br/>&nbsp; Viseme-Phoneme &nbsp;<br/>&nbsp; Lip-Sync Detector &nbsp;"]
+        C --> M1["EfficientNet +<br/>Face Artifacts"]
+        D --> M3["Video Temporal<br/>Analysis"]
+        E --> M4["2D CNN Audio<br/>Spectrogram"]
+        F --> M5["Cross-Modal<br/>Lip-Sync"]
     end
 
-    subgraph Fusion ["&nbsp; DECISION INTELLIGENCE &nbsp;"]
-        M1 & M3 & M4 & M5 --> G["&nbsp; Pipeline E: &nbsp;<br/>&nbsp; Multimodal Late &nbsp;<br/>&nbsp; Evidence Fusion &nbsp;"]
-        G --> H["&nbsp; Temperature Scaling &nbsp;<br/>&nbsp; &amp; Uncertainty Metric &nbsp;"]
-        H --> I["&nbsp; Forensic Report Engine &nbsp;<br/>&nbsp; (PDF / JSON / SHA-256) &nbsp;"]
+    subgraph Fusion ["DECISION INTELLIGENCE"]
+        M1 & M3 & M4 & M5 --> G["Pipeline E<br/>Multimodal<br/>Fusion"]
+        G --> H["Temperature<br/>Scaling &<br/>Uncertainty"]
+        H --> I["Forensic Report<br/>JSON &<br/>SHA-256"]
     end
 
-    I --> J(["&nbsp;&nbsp;&nbsp; FINAL ASSESSMENT &nbsp;&nbsp;&nbsp;<br/>&nbsp; Verified • Suspicious • Inconclusive &nbsp;"])
+    I --> J(["FINAL ASSESSMENT<br/>Authentic • Manipulated • Inconclusive"])
 ```
 
 ---
