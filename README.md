@@ -1,4 +1,4 @@
-# ◈ TRUTHNET — Multimodal Deepfake Forensics & Media Authenticity Intelligence
+# ◈ TRUTHNET — Multimodal Deepfake Detection & Forensics
 <p align="center">
   <img src="https://github.com/user-attachments/assets/c0891d73-0e0f-481d-b630-c8a51bd96928" alt="TRUTHNET Interface Preview" width="100%">
 </p>
